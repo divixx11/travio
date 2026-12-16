@@ -1,3 +1,4 @@
+import os
 import secrets
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
@@ -43,10 +44,18 @@ app = FastAPI(
     version="1.0.0",
 )
 
+# -------------------- CORS Configuration --------------------
+raw_frontend_urls = os.getenv("FRONTEND_URL", "")
+allowed_origins = [
+    url.strip().rstrip("/")
+    for url in raw_frontend_urls.split(",")
+    if url.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[],
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_origins=allowed_origins,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -182,9 +191,9 @@ def register_user(
     db: Session = Depends(get_db),
 ):
     user = User(
-        full_name=data.full_name,
-        email=str(data.email).lower(),
-        phone=data.phone,
+        full_name=data.full_name.strip(),
+        email=str(data.email).lower().strip(),
+        phone=data.phone.strip(),
         password_hash=hash_password(data.password),
     )
 
@@ -214,7 +223,7 @@ def login_user(
     db: Session = Depends(get_db),
 ):
     statement = select(User).where(
-        User.email == str(data.email).lower()
+        User.email == str(data.email).lower().strip()
     )
 
     user = db.scalar(statement)
@@ -269,11 +278,22 @@ def create_booking(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    trip = db.get(Trip, data.trip_id)
+    # Lock the trip row to serialize concurrent seat bookings on the same trip
+    trip = db.scalar(
+        select(Trip)
+        .where(Trip.trip_id == data.trip_id)
+        .with_for_update()
+    )
     if trip is None or trip.status != "available":
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Trip not found or unavailable",
+        )
+
+    if not data.passengers:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least one passenger is required",
         )
 
     requested_seat_ids = [p.seat_id for p in data.passengers]
@@ -318,7 +338,7 @@ def create_booking(
         user_id=current_user.user_id,
         trip_id=trip.trip_id,
         contact_name=data.contact_name.strip(),
-        contact_email=str(data.contact_email).lower(),
+        contact_email=str(data.contact_email).lower().strip(),
         contact_phone=data.contact_phone.strip(),
         total_amount=total_amount,
         status="confirmed" if data.simulate_payment_success else "failed",
@@ -347,7 +367,6 @@ def create_booking(
         )
         db.add(booking_seat)
 
- 
     payment = Payment(
         booking_id=booking.booking_id,
         amount=total_amount,

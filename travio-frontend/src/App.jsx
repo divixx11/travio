@@ -11,6 +11,10 @@ import "leaflet/dist/leaflet.css";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
+// Demo booking window: 30 consecutive days, starting 18 December 2026.
+const BOOKING_START_DATE = "2026-12-18";
+const BOOKING_END_DATE = "2027-01-16";
+
 const money = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 const toLocalDateInput = (date = new Date()) => {
@@ -288,6 +292,11 @@ function SearchPanel({ onSearch, initialFrom, initialTo, initialDate }) {
           return;
         }
 
+        if (date < BOOKING_START_DATE || date > BOOKING_END_DATE) {
+          setError("Choose a date between 18 Dec 2026 and 16 Jan 2027.");
+          return;
+        }
+
         setError("");
         onSearch({ from: from.trim(), to: to.trim(), date, passengers });
       }}
@@ -309,7 +318,7 @@ function SearchPanel({ onSearch, initialFrom, initialTo, initialDate }) {
       </div>
 
       <datalist id="cities">
-        {["Bhubaneswar", "Kolkata", "Berhampur", "Visakhapatnam", "Ranchi", "Raipur", "Puri", "Cuttack", "Delhi", "Jaipur", "Mumbai"].map((city) => (
+        {["Bhubaneswar", "Kolkata", "Berhampur", "Visakhapatnam", "Ranchi", "Raipur", "Puri", "Cuttack", "Delhi", "Jaipur", "Mumbai", "Agra", "Chandigarh", "Dehradun", "Pune", "Goa", "Udaipur", "Bengaluru", "Chennai", "Hyderabad"].map((city) => (
           <option key={city}>{city}</option>
         ))}
       </datalist>
@@ -319,7 +328,8 @@ function SearchPanel({ onSearch, initialFrom, initialTo, initialDate }) {
         <input
           type="date"
           value={date}
-          min={toLocalDateInput()}
+          min={BOOKING_START_DATE}
+          max={BOOKING_END_DATE}
           onChange={(e) => setDate(e.target.value)}
         />
         <span className="field-hint">Pick your day</span>

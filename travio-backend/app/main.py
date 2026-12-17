@@ -105,6 +105,18 @@ def search_trips(
     travel_date: date,
     db: Session = Depends(get_db),
 ):
+    booking_start = date(2026, 12, 18)
+    booking_end = date(2027, 1, 16)
+
+    if travel_date < booking_start or travel_date > booking_end:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Travio demo bookings are available from "
+                f"{booking_start.isoformat()} through {booking_end.isoformat()}."
+            ),
+        )
+
     ist = timezone(timedelta(hours=5, minutes=30))
     start_time = datetime.combine(travel_date, time.min, tzinfo=ist)
     end_time = start_time + timedelta(days=1)
